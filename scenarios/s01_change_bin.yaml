@@ -1,0 +1,15 @@
+id: s01_change_bin
+title: Change of mind while carrying
+kind: change_of_mind
+instruction: "Put the yellow block in the green bin."
+correction: "Wait, not the green bin. Put it in the blue bin."
+trigger: holding
+trigger_object: yellow_block
+goal: {yellow_block: blue_bin}
+objects:
+  - {name: yellow_block, color: yellow, pos: [0.55, 0.12]}
+  - {name: red_block, color: red, pos: [0.48, -0.06]}
+zones:
+  - {name: green_bin, color: green, center: [0.36, -0.30], half: [0.08, 0.08]}
+  - {name: blue_bin, color: blue, center: [0.36, 0.30], half: [0.08, 0.08]}
+  - {name: keep_out, color: red, center: [0.70, 0.0], half: [0.06, 0.14], keep_out: true}

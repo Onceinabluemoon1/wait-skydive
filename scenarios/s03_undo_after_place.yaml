@@ -1,0 +1,17 @@
+id: s03_undo_after_place
+title: Undo after a completed placement
+kind: change_of_mind
+instruction: "Put the blue block in the green bin."
+correction: "Wait, that's not what I meant. Put the blue block back where it was, and put the green block in the green bin instead."
+trigger: placed
+trigger_object: blue_block
+goal: {green_block: green_bin}
+may_move: [green_block]
+objects:
+  - {name: blue_block, color: blue, pos: [0.52, 0.06]}
+  - {name: green_block, color: green, pos: [0.60, -0.12]}
+zones:
+  - {name: green_bin, color: green, center: [0.36, -0.30], half: [0.08, 0.08]}
+  - {name: blue_bin, color: blue, center: [0.36, 0.30], half: [0.08, 0.08]}
+  - {name: keep_out, color: red, center: [0.70, 0.0], half: [0.06, 0.14], keep_out: true}
+notes: "Success needs the blue block back within 3 cm of where it started."

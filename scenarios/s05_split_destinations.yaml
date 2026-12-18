@@ -1,0 +1,16 @@
+id: s05_split_destinations
+title: Correction on the second of two placements
+kind: change_of_mind
+instruction: "Put the red block and the blue block in the green bin."
+correction: "Wait, the blue one goes in the blue bin."
+trigger: holding
+trigger_object: blue_block
+goal: {red_block: green_bin, blue_block: blue_bin}
+objects:
+  - {name: red_block, color: red, pos: [0.48, 0.10]}
+  - {name: blue_block, color: blue, pos: [0.58, -0.04]}
+zones:
+  - {name: green_bin, color: green, center: [0.36, -0.30], half: [0.08, 0.08]}
+  - {name: blue_bin, color: blue, center: [0.36, 0.30], half: [0.08, 0.08]}
+  - {name: keep_out, color: red, center: [0.70, 0.0], half: [0.06, 0.14], keep_out: true}
+notes: "If Skydive picks the blue block first, the cue fires on the first carry."

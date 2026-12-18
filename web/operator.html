@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operator</title>
+<style>
+  body { margin:0; padding:14px; background:#f5f5f2; color:#111; font:16px/1.4 -apple-system, Arial, sans-serif; }
+  h1 { font-size:18px; margin:0 0 10px; }
+  .card { background:#fff; border:1px solid #ddd; border-radius:10px; padding:12px; margin-bottom:12px; }
+  label { display:block; margin:6px 0 2px; font-size:13px; color:#555; }
+  select, input, button { font:inherit; width:100%; padding:10px; border-radius:8px; border:1px solid #bbb; }
+  button { margin-top:8px; background:#222; color:#fff; border:0; font-weight:600; }
+  .row { display:flex; gap:8px; } .row > * { flex:1; }
+  .say { font-size:22px; font-weight:700; }
+  #cue { display:none; background:#c40000; color:#fff; border-radius:10px; padding:16px; font-size:24px; font-weight:800; margin-bottom:12px; }
+  .ok { background:#167a2e; } .bad { background:#9b1c1c; } .ghost { background:#666; }
+  small { color:#666; }
+</style>
+</head>
+<body>
+<h1>Operator</h1>
+<div id="cue"></div>
+<div class="card">
+  <div><small id="cond"></small></div>
+  <div>Say to Skydive at the start:</div>
+  <div class="say" id="instr">…</div>
+  <div style="margin-top:8px">Correction (say it only when the red box appears):</div>
+  <div class="say" id="corr">…</div>
+  <div><small id="notes"></small></div>
+  <div style="margin-top:8px"><small id="live"></small></div>
+</div>
+<div class="card">
+  <button onclick="api('/api/episode/start')">Start (then speak the instruction)</button>
+  <button class="ghost" onclick="api('/api/mark',{kind:'said'})">I just said the correction</button>
+  <div class="row">
+    <button class="ok" onclick="end(true)">End: succeeded</button>
+    <button class="bad" onclick="end(false)">End: failed</button>
+  </div>
+  <label>Notes (optional)</label><input id="notes_in">
+</div>
+<div class="card">
+  <label>Scenario</label><select id="sc"></select>
+  <div class="row">
+    <div><label>Panel</label><select id="ui"><option>labeled</option><option>plain</option></select></div>
+    <div><label>Guard</label><select id="guard"><option value="1">on</option><option value="0">off</option></select></div>
+    <div><label>Voice reflex</label><select id="reflex"><option value="1">on</option><option value="0">off</option></select></div>
+  </div>
+  <label>Tag (e.g. skydive, human, trial number)</label><input id="tag" value="skydive">
+  <button onclick="reset()">Load scenario (resets the robot)</button>
+</div>
+<script>
+const token = new URLSearchParams(location.search).get('token');
+const $ = id => document.getElementById(id);
+function api(url, body={}) {
+  return fetch(url, {method:'POST', headers:{'content-type':'application/json','x-token':token}, body:JSON.stringify(body)});
+}
+function end(ok) { api('/api/episode/end', {success: ok, notes: $('notes_in').value}); $('notes_in').value=''; }
+function reset() {
+  api('/api/episode/reset', {scenario:$('sc').value, ui:$('ui').value, guard:$('guard').value==='1',
+                             reflex:$('reflex').value==='1', tag:$('tag').value});
+}
+let filled = false;
+async function poll() {
+  try {
+    const s = await (await fetch('/api/operator_state', {headers:{'x-token':token}})).json();
+    if (!filled) { for (const id of s.scenarios) { const o=document.createElement('option'); o.textContent=id; $('sc').append(o);} filled = true; $('sc').value = s.scenario; }
+    $('cond').textContent = `${s.scenario} · ${s.kind} · panel ${s.ui} · guard ${s.guard?'on':'off'} · reflex ${s.reflex?'on':'off'}`;
+    $('instr').textContent = s.instruction;
+    $('corr').textContent = s.trigger === 'none' ? '(none in this scenario)' : s.correction;
+    $('notes').textContent = s.notes || '';
+    $('live').textContent = s.ended ? `Ended · saved to runs/${s.dir}` :
+      s.started ? `Running ${s.elapsed ?? 0}s · holding ${s.holding ?? 'nothing'} · ${s.motion}` : 'Not started';
+    const c = $('cue');
+    if (s.cue && !s.ended) { if (c.style.display!=="block") navigator.vibrate?.(300); c.style.display="block"; c.textContent = "SAY NOW: " + s.cue; }
+    else c.style.display='none';
+  } catch (e) { $('live').textContent = 'Server not reachable'; }
+  setTimeout(poll, 250);
+}
+poll();
+</script>
+</body>
+</html>

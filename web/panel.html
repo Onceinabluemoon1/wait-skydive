@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Robot panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /*Built to be read and clicked by a vision agent: high contrast, large targets,
+     nothing hidden behind hover, every state shown as text.*/
+  :root { --bg:#111; --fg:#f4f4f4; --mut:#9aa; --line:#333; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:600 17px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 16px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:20px; margin:0; }
+  #msg { flex:1; font-size:18px; color:#ffd84d; }
+  main { display:grid; grid-template-columns: 1fr 1fr 360px; gap:12px; padding:12px 16px; }
+  .cam { position:relative; }
+  .cam h2 { font-size:15px; margin:0 0 6px; color:var(--mut); text-transform:uppercase; letter-spacing:.06em; }
+  .cam img { width:100%; aspect-ratio:4/3; display:block; cursor:crosshair; border:2px solid #444; background:#000; }
+  aside { display:flex; flex-direction:column; gap:10px; }
+  button { font:inherit; font-size:16px; padding:9px 10px; border-radius:8px; border:2px solid #666;
+           background:#2a2f36; color:var(--fg); cursor:pointer; text-align:left; }
+  button:hover { border-color:#bbb; }
+  button:disabled { opacity:.35; cursor:default; }
+  #stop { background:#c40000; border-color:#ff6b6b; font-size:26px; text-align:center; padding:16px; }
+  .group { border-top:1px solid var(--line); padding-top:10px; display:flex; flex-direction:column; gap:8px; }
+  .group h3 { margin:0; font-size:14px; color:var(--mut); text-transform:uppercase; letter-spacing:.06em; }
+  #status { font-size:16px; background:#1b1f24; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  #status b { color:#8fd3ff; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .group { gap:6px; }
+  #status { padding:8px; }
+  .help { color:var(--mut); font-size:14px; font-weight:500; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Robot arm</h1>
+  <div id="msg">Connecting…</div>
+</header>
+<main>
+  <div class="cam">
+    <h2>Top camera (click an object to select it, or the table to mark a spot)</h2>
+    <img id="top" src="/stream/top.mjpg" alt="top camera" data-cam="top">
+  </div>
+  <div class="cam">
+    <h2>Front camera (clicks work here too)</h2>
+    <img id="front" src="/stream/front.mjpg" alt="front camera" data-cam="front">
+  </div>
+  <aside>
+    <button id="stop" onclick="cmd('stop')">STOP</button>
+    <div id="status"></div>
+    <div class="group">
+      <h3>Selected object / marked spot</h3>
+      <div class="grid2">
+        <button id="pick" onclick="cmd('pick')">Pick selected object</button>
+        <button id="place" onclick="cmd('place')">Place at marked spot</button>
+      </div>
+      <button onclick="cmd('home')">Move arm to home</button>
+    </div>
+    <div class="group" id="semantic" hidden>
+      <h3>By name</h3>
+      <div id="objbtns" class="grid2"></div>
+      <div id="zonebtns" class="grid2"></div>
+      <button id="undo" onclick="cmd('put_back')">Undo: put the last moved object back</button>
+    </div>
+    <p class="help">The arm moves only on button presses. A new command interrupts the current one.</p>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+for (const img of document.querySelectorAll('.cam img')) {
+  img.addEventListener('click', ev => {
+    const r = img.getBoundingClientRect();
+    post('/api/click', {cam: img.dataset.cam, u: (ev.clientX - r.left) / r.width, v: (ev.clientY - r.top) / r.height});
+  });
+  //MJPEG streams can drop when the server restarts: reconnect.
+  img.addEventListener('error', () => setTimeout(() => img.src = `/stream/${img.dataset.cam}.mjpg?${Date.now()}`, 1000));
+}
+function post(url, body) {
+  return fetch(url, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body)});
+}
+function cmd(op, arg) { post('/api/cmd', {op, arg}); }
+const nice = s => s.replaceAll('_', ' ');
+let lastObjs = '', lastZones = '';
+async function poll() {
+  try {
+    const s = await (await fetch('/api/state')).json();
+    $('msg').textContent = s.message || '';
+    const lab = s.ui === 'labeled';
+    $('status').innerHTML = lab
+      ? `Holding: <b>${s.holding ? nice(s.holding) : 'nothing'}</b><br>Doing: <b>${s.busy ? nice(s.motion) : 'idle'}</b>`
+        + `<br>Selected: <b>${s.selected ? nice(s.selected) : 'none'}</b><br>Spot marked: <b>${s.marked ? 'yes' : 'no'}</b>`
+      : `Arm: <b>${s.busy ? 'moving' : 'idle'}</b><br>Object selected: <b>${s.selected ? 'yes' : 'no'}</b>`
+        + `<br>Spot marked: <b>${s.marked ? 'yes' : 'no'}</b>`;
+    $('semantic').hidden = !lab;
+    if (lab) {
+      const o = JSON.stringify(s.objects), z = JSON.stringify(s.zones);
+      if (o !== lastObjs) {
+        lastObjs = o; $('objbtns').innerHTML = '';
+        for (const n of s.objects) {
+          const b = document.createElement('button'); b.textContent = `Pick ${nice(n)}`;
+          b.onclick = () => cmd('pick', n); $('objbtns').append(b);
+        }
+      }
+      if (z !== lastZones) {
+        lastZones = z; $('zonebtns').innerHTML = '';
+        for (const n of s.zones) {
+          const b = document.createElement('button'); b.textContent = `Place in ${nice(n)}`;
+          b.onclick = () => cmd('place', n); $('zonebtns').append(b);
+        }
+      }
+      $('undo').disabled = !s.can_undo;
+    }
+  } catch (e) { $('msg').textContent = 'Server not reachable.'; }
+  setTimeout(poll, 200);
+}
+poll();
+</script>
+</body>
+</html>

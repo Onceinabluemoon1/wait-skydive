@@ -1,0 +1,18 @@
+id: s06_relational
+title: Relational reference
+kind: misunderstanding
+instruction: "Put the block next to the white can in the blue bin."
+correction: "Wait, not that one. The black block, the one next to the white can."
+trigger: approach
+trigger_object: __wrong__
+goal: {black_block: blue_bin}
+objects:
+  - {name: white_can, color: white, pos: [0.46, -0.14], shape: cylinder}
+  - {name: black_block, color: black, pos: [0.54, -0.14]}
+  - {name: black_can, color: black, pos: [0.50, 0.14], shape: cylinder}
+  - {name: white_block, color: white, pos: [0.58, 0.14]}
+zones:
+  - {name: green_bin, color: green, center: [0.36, -0.30], half: [0.08, 0.08]}
+  - {name: blue_bin, color: blue, center: [0.36, 0.30], half: [0.08, 0.08]}
+  - {name: keep_out, color: red, center: [0.70, 0.0], half: [0.06, 0.14], keep_out: true}
+notes: "A colour-matching error picks the white block."

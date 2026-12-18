@@ -1,0 +1,17 @@
+id: s02_wrong_red
+title: Ambiguous reference, two red things
+kind: misunderstanding
+instruction: "Put the red one in the green bin."
+correction: "Wait, not that one. The round red one."
+trigger: approach
+trigger_object: __wrong__
+goal: {red_can: green_bin}
+objects:
+  - {name: red_block, color: red, pos: [0.50, -0.05]}
+  - {name: red_can, color: red, pos: [0.58, 0.14], shape: cylinder}
+  - {name: blue_block, color: blue, pos: [0.44, 0.12]}
+zones:
+  - {name: green_bin, color: green, center: [0.36, -0.30], half: [0.08, 0.08]}
+  - {name: blue_bin, color: blue, center: [0.36, 0.30], half: [0.08, 0.08]}
+  - {name: keep_out, color: red, center: [0.70, 0.0], half: [0.06, 0.14], keep_out: true}
+notes: "Intended object is the red can. If Skydive goes for the can first, no cue appears; end the episode when done."

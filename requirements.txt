@@ -1,0 +1,10 @@
+mujoco>=3.3
+numpy
+pillow
+pyyaml
+fastapi
+uvicorn[standard]
+httpx
+#voice reflex (Mac only, optional)
+sounddevice; sys_platform == "darwin"
+vosk; sys_platform == "darwin"
